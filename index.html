@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>排尿記録アプリ</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: sans-serif; background: #f8fafc; color: #1e293b; }
+  .wrap { max-width: 540px; margin: 0 auto; padding: 16px; }
+  h1 { text-align: center; font-size: 1.4rem; margin: 0 0 16px; }
+  .sum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .sum .card { text-align: center; margin: 0; padding: 14px; }
+  .lbl { font-size: 0.85rem; color: #64748b; display: block; margin-bottom: 4px; }
+  .val { font-size: 1.5rem; font-weight: bold; color: #2563eb; }
+  .btn-main { width: 100%; padding: 16px; font-size: 1.1rem; font-weight: bold; color: #fff; background: #2563eb; border: none; border-radius: 10px; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .full { grid-column: 1 / -1; }
+  input, select { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 1rem; background: #fff; }
+  .btn-sub { width: 100%; padding: 12px; margin-top: 12px; font-size: 1rem; font-weight: bold; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; cursor: pointer; }
+  .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .csv { padding: 6px 12px; font-size: 0.85rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; }
+  .item { border-top: 1px solid #e2e8f0; padding: 12px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+  .item:first-child { border-top: none; }
+  .meta { font-size: 0.88rem; color: #64748b; margin-top: 2px; }
+  .del { background: none; border: none; color: #ef4444; font-size: 0.85rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>排尿記録アプリ</h1>
+  <div class="sum">
+    <div class="card"><span class="lbl">本日の回数</span><span class="val" id="cnt">0回</span></div>
+    <div class="card"><span class="lbl">本日の水分量</span><span class="val" id="drkSum">0ml</span></div>
+  </div>
+  <div class="card">
+    <button class="btn-main" onclick="add(false)">今すぐ記録する（ワンタップ）</button>
+    <div class="grid">
+      <div><span class="lbl">尿量</span><select id="vol"><option>普通</option><option>多い</option><option>少ない</option></select></div>
+      <div><span class="lbl">尿意・切迫感</span><select id="urg"><option>普通</option><option>強い（我慢が大変）</option><option>弱い・違和感</option></select></div>
+      <div><span class="lbl">尿もれ</span><select id="leak"><option>なし</option><option>少しあり</option><option>あり</option></select></div>
+      <div><span class="lbl">水分摂取 (ml・任意)</span><input type="number" id="drk" placeholder="例: 150"></div>
+      <div class="full"><span class="lbl">メモ（任意）</span><input type="text" id="memo" placeholder="例: 就寝前、コーヒーを飲んだ後 など"></div>
+    </div>
+    <button class="btn-sub" onclick="add(true)">詳細を入力して記録する</button>
+  </div>
+  <div class="card">
+    <div class="head"><strong>記録履歴</strong><button class="csv" onclick="csv()">CSV出力</button></div>
+    <div id="list"></div>
+  </div>
+</div>
+<script>
+  let logs = JSON.parse(localStorage.getItem("u_logs2") || "[]");
+  const save = () => { localStorage.setItem("u_logs2", JSON.stringify(logs)); draw(); };
+  function add(det) {
+    const d = det ? document.getElementById("drk").value : "";
+    logs.unshift({
+      t: new Date().toLocaleString("ja-JP", { year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" }),
+      day: new Date().toDateString(),
+      v: det ? document.getElementById("vol").value : "普通",
+      u: det ? document.getElementById("urg").value : "普通",
+      l: det ? document.getElementById("leak").value : "なし",
+      d: d ? Number(d) : null,
+      m: det ? document.getElementById("memo").value.trim() : ""
+    });
+    if (det) { document.getElementById("drk").value = ""; document.getElementById("memo").value = ""; }
+    save();
+  }
+  function del(i) { if (confirm("削除しますか？")) { logs.splice(i, 1); save(); } }
+  function csv() {
+    if (!logs.length) return alert("記録がありません");
+    const rows = logs.map(r => [r.t, r.v, r.u, r.l, r.d ?? "", `"${r.m.replace(/"/g,'""')}"`].join(","));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF日時,尿量,尿意,尿もれ,水分(ml),メモ\n" + rows.join("\n")]));
+    a.download = "排尿記録.csv"; a.click();
+  }
+  function draw() {
+    const td = logs.filter(r => r.day === new Date().toDateString());
+    document.getElementById("cnt").textContent = td.length + "回";
+    document.getElementById("drkSum").textContent = td.reduce((s, r) => s + (r.d || 0), 0) + "ml";
+    document.getElementById("list").innerHTML = logs.length ? logs.map((r, i) => {
+      const info = [`尿量:${r.v}`, `尿意:${r.u}`, r.l !== "なし" ? `尿もれ:${r.l}` : "", r.d !== null ? `水分:${r.d}ml` : "", r.m ? `メモ:${r.m}` : ""].filter(Boolean).join(" / ");
+      return `<div class="item"><div><strong>${r.t}</strong><div class="meta">${info}</div></div><button class="del" onclick="del(${i})">削除</button></div>`;
+    }).join("") : '<div style="text-align:center;color:#64748b;padding:12px">まだ記録がありません</div>';
+  }
+  draw();
+</script>
+</body>
+</html>
